@@ -1,0 +1,9 @@
+# build output
+build/
+*.o
+*.obj
+*.exe
+*.pdb
+*.ilk
+lru_cache_demo
+test_lru_cache
