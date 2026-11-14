@@ -4,6 +4,9 @@
 
 LRUCache* lru_cache_create(size_t capacity)
 {
+	if (capacity == 0)
+		return NULL;
+
 	LRUCache* cache = (LRUCache*)calloc(1, sizeof(LRUCache));
 	if (cache == NULL)
 		return NULL;
@@ -18,7 +21,7 @@ LRUCache* lru_cache_create(size_t capacity)
 	cache->table = hash_table_create(capacity);
 	if (cache->table == NULL)
 	{
-		free(cache->list);
+		list_destroy(cache->list);
 		free(cache);
 		return NULL;
 	}
@@ -42,34 +45,51 @@ void* lru_cache_get(LRUCache* cache, int key)
 	return node->data;
 }
 
-void lru_cache_put(LRUCache* cache, int key, void* data)
+bool lru_cache_put(LRUCache* cache, int key, void* data)
 {
 	if (cache == NULL)
-		return;
+		return false;
 
 	Node* node = hash_table_get(cache->table, key);
 
 	if (node != NULL) // exists
 	{
 		node->data = data;
-		node = list_move_to_front(cache->list, node);
-		return;
+		list_move_to_front(cache->list, node);
+		return true;
 	}
 
 	// not exists
 	node = list_push_front(cache->list, data);
 	if (node == NULL)
-		return;
+		return false;
 
 	node->key = key;
-	hash_table_put(cache->table, key, node);
-	
+
+	if (!hash_table_put(cache->table, key, node))
+	{
+		// keep the list and the table consistent: undo the insertion
+		list_remove(cache->list, node);
+		list_free_node(node);
+		return false;
+	}
+
 	if (cache->list->size > cache->capacity)
 	{
-		Node *old_node = list_pop_back(cache->list);
-		Node* removed_node = hash_table_remove(cache->table, old_node->key);
-		free(removed_node);
+		Node* old_node = list_pop_back(cache->list);
+		hash_table_remove(cache->table, old_node->key);
+		list_free_node(old_node);
 	}
+
+	return true;
+}
+
+size_t lru_cache_size(const LRUCache* cache)
+{
+	if (cache == NULL)
+		return 0;
+
+	return cache->list->size;
 }
 
 void lru_cache_destroy(LRUCache* cache)
@@ -78,6 +98,6 @@ void lru_cache_destroy(LRUCache* cache)
 		return;
 
 	hash_table_destroy(cache->table);
-	list_destroy(cache->list);	
+	list_destroy(cache->list);
 	free(cache);
 }

@@ -1,30 +1,31 @@
 #include "hash_table.h"
 
 
+/* negative keys are converted to large unsigned values, which is well defined */
 static size_t hash_index(int key, size_t bucket_count)
 {
 	return (size_t)key % bucket_count;
 }
 
-HashTable* hash_table_create(size_t backets_num)
+HashTable* hash_table_create(size_t bucket_count)
 {
 	HashTable* table = NULL;
 
-	if (backets_num == 0)
+	if (bucket_count == 0)
 		return NULL;
 
 	table = (HashTable*)malloc(sizeof(HashTable));
 	if (table == NULL)
 		return NULL;
 
-	table->buckets = (HashEntry**)calloc(backets_num, sizeof(HashEntry*));
+	table->buckets = (HashEntry**)calloc(bucket_count, sizeof(HashEntry*));
 	if (table->buckets == NULL)
 	{
 		free(table);
 		return NULL;
 	}
 
-	table->bucket_count = backets_num;
+	table->bucket_count = bucket_count;
 
 	table->size = 0;
 
@@ -50,10 +51,10 @@ Node* hash_table_get(HashTable* table, int key)
 	return NULL;
 }
 
-void hash_table_put(HashTable* table, int key, Node* node)
+bool hash_table_put(HashTable* table, int key, Node* node)
 {
 	if (table == NULL || node == NULL)
-		return;
+		return false;
 
 	size_t ind = hash_index(key, table->bucket_count);
 
@@ -61,14 +62,17 @@ void hash_table_put(HashTable* table, int key, Node* node)
 
 	while (entry != NULL)
 	{
-		if (entry->key == key)
-			return;
+		if (entry->key == key) // already present: replace the node
+		{
+			entry->node = node;
+			return true;
+		}
 		entry = entry->next;
 	}
 
 	entry = (HashEntry*)calloc(1, sizeof(HashEntry));
 	if (entry == NULL)
-		return;
+		return false;
 
 	entry->key = key;
 	entry->node = node;
@@ -76,6 +80,8 @@ void hash_table_put(HashTable* table, int key, Node* node)
 	table->buckets[ind] = entry;
 
 	table->size++;
+
+	return true;
 }
 
 Node* hash_table_remove(HashTable* table, int key)
@@ -133,4 +139,3 @@ void hash_table_destroy(HashTable* table)
 	free(table->buckets);
 	free(table);
 }
-

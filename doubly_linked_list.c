@@ -8,6 +8,7 @@ static Node* create_node(void* data)
 	if (node == NULL)
 		return NULL;
 
+	node->key = 0;
 	node->data = data;
 	node->next = NULL;
 	node->prev = NULL;
@@ -15,12 +16,12 @@ static Node* create_node(void* data)
 	return node;
 }
 
-static void destroy_node(Node* node)
+void list_free_node(Node* node)
 {
 	free(node);
 }
 
-DoublyLinkedList* list_create()
+DoublyLinkedList* list_create(void)
 {
 	DoublyLinkedList* list = (DoublyLinkedList*)malloc(sizeof(DoublyLinkedList));
 	if (list == NULL)
@@ -33,7 +34,7 @@ DoublyLinkedList* list_create()
 	return list;
 }
 
-Node* push_node_to_front(DoublyLinkedList* list, Node* node)
+static Node* push_node_to_front(DoublyLinkedList* list, Node* node)
 {
 	if (list == NULL || node == NULL)
 		return NULL;
@@ -76,7 +77,7 @@ Node* list_remove(DoublyLinkedList* list, Node* node)
 		node->prev = NULL;
 		node->next = NULL;
 	}
-	else if (list->head == node) // first node 
+	else if (list->head == node) // first node
 	{
 		list->head = node->next;
 		node->next->prev = NULL;
@@ -118,6 +119,9 @@ Node* list_move_to_front(DoublyLinkedList* list, Node* node)
 	if (list == NULL || list->size == 0 || node == NULL)
 		return NULL;
 
+	if (list->head == node) // already the most recently used
+		return node;
+
 	Node* tmp_node = list_remove(list, node);
 
 	if (tmp_node == NULL)
@@ -131,22 +135,14 @@ void list_destroy(DoublyLinkedList* list)
 	if (list == NULL)
 		return;
 
-	if (list->size == 0)
-	{
-		free(list);
-		return;
-	}
-		
 	Node* p = list->head;
 
-	while (p != list->tail)
+	while (p != NULL)
 	{
 		Node* tmp_p = p->next;
-		destroy_node(p);
+		list_free_node(p);
 		p = tmp_p;
 	}
-
-	destroy_node(p);
 
 	free(list);
 }
